@@ -1,2 +1,2 @@
 [tool.vercel]
-entrypoint = "api.prefilter:handler"
+entrypoint = "api.prefilter:app"
