@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Selection Gallery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #0e0e11; }
+    ::-webkit-scrollbar-thumb { background: #27272a; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-[#0e0e11] text-zinc-100 min-h-screen pb-28 selection:bg-zinc-800">
+
+  <!-- Header Navbar -->
+  <header class="bg-[#0e0e11]/80 backdrop-blur-md border-b border-zinc-800/80 sticky top-0 z-30 px-4 sm:px-8 py-4">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-bold text-white text-lg tracking-tight">Photo Selection</h1>
+          <span id="mlBadge" class="hidden text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            AI Prefilter Active
+          </span>
+        </div>
+        <p class="text-xs text-zinc-400 mt-0.5">Pilih foto favorit Anda sesuai batas kuota paket.</p>
+      </div>
+
+      <!-- Counter Badge -->
+      <div class="flex items-center gap-2 bg-[#18181c] border border-zinc-800 px-3.5 py-1.5 rounded-full text-xs">
+        <span class="text-zinc-400">Kuota Terpakai:</span>
+        <span id="counter" class="font-semibold text-white">0 / 0</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controls Bar (Tabs & Sort) -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-8 pt-6 pb-2">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-[#141417] p-2 rounded-xl border border-zinc-800/60">
+      
+      <!-- Filter Tabs -->
+      <div class="flex items-center gap-1 bg-[#0e0e11] p-1 rounded-lg w-full md:w-auto overflow-x-auto">
+        <button id="tabPrefilter" onclick="switchTab('prefilter')" class="flex-1 md:flex-initial text-xs px-4 py-2 rounded-md font-medium transition text-white bg-zinc-800 shadow-sm whitespace-nowrap">
+          ✨ Smart Prefilter (<span id="countPrefilter">0</span>)
+        </button>
+        <button id="tabAll" onclick="switchTab('all')" class="flex-1 md:flex-initial text-xs px-4 py-2 rounded-md font-medium transition text-zinc-400 hover:text-white whitespace-nowrap">
+          All Files (<span id="countAll">0</span>)
+        </button>
+        <button id="tabSelected" onclick="switchTab('selected')" class="flex-1 md:flex-initial text-xs px-4 py-2 rounded-md font-medium transition text-zinc-400 hover:text-white whitespace-nowrap">
+          Selected (<span id="countSelected">0</span>)
+        </button>
+      </div>
+
+      <!-- Sort Dropdown -->
+      <div class="flex items-center gap-2 w-full md:w-auto justify-end px-2 md:px-0">
+        <span class="text-xs text-zinc-500 font-medium">Sort by:</span>
+        <select id="sortSelect" onchange="applySortAndFilter()" class="bg-[#0e0e11] border border-zinc-800 text-zinc-200 text-xs rounded-lg px-3 py-1.5 outline-none focus:border-zinc-600 transition cursor-pointer">
+          <option value="moment-asc">Urutan Momen</option>
+          <option value="name-asc">Nama File (A - Z)</option>
+          <option value="name-desc">Nama File (Z - A)</option>
+          <option value="selected-first">Pilihan Pertama</option>
+        </select>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Gallery Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-8 py-4">
+    <div id="loading" class="text-center py-24 space-y-2">
+      <div class="text-zinc-300 text-sm font-medium animate-pulse" id="loadingTitle">
+        Menganalisis kemiripan foto & menyusun momen terbaik (AI Prefilter)...
+      </div>
+      <div class="text-zinc-500 text-xs" id="loadingSub">
+        Memaksimalkan keberagaman visual antar foto sesuai paket Anda
+      </div>
+    </div>
+    <div id="errorMsg" class="hidden text-center py-20 text-rose-400 text-sm font-medium max-w-xl mx-auto"></div>
+    <div id="emptyState" class="hidden text-center py-20 text-zinc-500 text-sm">
+      Tidak ada foto pada kategori ini.
+    </div>
+
+    <div id="galleryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5"></div>
+  </main>
+
+  <!-- Sticky Bottom Bar -->
+  <div class="fixed bottom-0 left-0 right-0 bg-[#0e0e11]/90 backdrop-blur-lg border-t border-zinc-800 p-4 z-30">
+    <div class="max-w-7xl mx-auto flex justify-between items-center gap-4">
+      <div class="hidden sm:flex items-center gap-3">
+        <span id="statusText" class="text-xs text-zinc-400">
+          Menampilkan foto paling berbeda per momen. Gunakan tab <b>All Files</b> untuk melihat seluruh foto.
+        </span>
+        <button onclick="selectAllPrefilter()" id="btnSelectAllPrefilter" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-emerald-400 px-3 py-1.5 rounded-lg font-medium transition">
+          Pilih Semua Hasil Prefilter
+        </button>
+      </div>
+      <button onclick="copySelectedFiles()" class="w-full sm:w-auto bg-white hover:bg-zinc-200 text-black px-6 py-2.5 rounded-xl text-xs font-semibold tracking-wide transition shadow-lg">
+        Salin Daftar Foto Selected
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL PREVIEW (LIGHTBOX) -->
+  <div id="previewModal" class="fixed inset-0 z-50 bg-black/95 backdrop-blur-sm hidden flex-col justify-between p-4 sm:p-6">
+    <div class="w-full max-w-5xl mx-auto flex justify-between items-center text-zinc-300">
+      <div class="flex items-center gap-2">
+        <span id="modalFileName" class="text-xs font-mono tracking-wider truncate max-w-[200px] sm:max-w-md text-zinc-400"></span>
+        <span id="modalMomentBadge" class="text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300"></span>
+      </div>
+      <button onclick="closePreview()" class="text-zinc-400 hover:text-white bg-zinc-900/80 hover:bg-zinc-800 rounded-full p-2 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M6 18L18 6M6 6l12 12"></path>
+        </svg>
+      </button>
+    </div>
+
+    <div class="relative flex-1 flex items-center justify-center w-full max-w-5xl mx-auto my-3">
+      <img id="modalImage" src="" alt="Preview" class="max-h-[75vh] max-w-full object-contain rounded-xl shadow-2xl" />
+    </div>
+
+    <div class="w-full max-w-5xl mx-auto flex justify-center items-center pb-2">
+      <button id="modalSelectBtn" onclick="toggleSelectFromModal()" class="px-8 py-3 rounded-xl font-semibold text-xs tracking-wider transition shadow-2xl"></button>
+    </div>
+  </div>
+
+  <script>
+    const API_KEY = 'AIzaSyBNsrbH9bDaPe4yONjlQDveAViiB6X6iP4';
+
+    // GANTI URL INI DENGAN DIRECT URL HUGGING FACE SPACE KAMU
+    const HF_SPACE_URL = 'https://usernameanda-photoselector-ml.hf.space/api/prefilter';
+
+    // Otomatis pakai localhost jika sedang dites di laptop, atau Hugging Face jika sudah di Vercel
+    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    const ML_BACKEND_URL = isLocalhost ? '/api/prefilter' : HF_SPACE_URL;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const FOLDER_ID = urlParams.get('id');
+    const LIMIT = parseInt(urlParams.get('limit')) || 20;
+    const PREFILTER_COUNT = parseInt(urlParams.get('prefilter')) || LIMIT;
+
+    let masterFiles = [];
+    let selectedFiles = [];
+    let activeTab = 'prefilter';
+    let currentPreviewFile = null;
+
+    document.getElementById('counter').innerText = `0 / ${LIMIT}`;
+
+    async function initGallery() {
+      if (!FOLDER_ID) {
+        showError('Link tidak valid. Parameter Folder ID tidak ditemukan.');
+        return;
+      }
+
+      try {
+        const response = await fetch(ML_BACKEND_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            folder_id: FOLDER_ID,
+            api_key: API_KEY,
+            prefilter_count: PREFILTER_COUNT
+          })
+        });
+
+        const data = await response.json();
+        if (!response.ok || data.error) {
+          throw new Error(data.error || 'ML Backend tidak merespons');
+        }
+
+        masterFiles = data.files;
+        document.getElementById('mlBadge').classList.remove('hidden');
+        finalizeLoad();
+
+      } catch (mlErr) {
+        console.warn('Fallback ke Google Drive API langsung:', mlErr.message);
+        document.getElementById('loadingTitle').innerText = 'Memuat foto dari Google Drive...';
+        document.getElementById('loadingSub').innerText = 'Server AI Prefilter sedang standby, memuat langsung dari Drive...';
+        await fetchPhotosDirectFromDrive();
+      }
+    }
+
+    async function fetchPhotosDirectFromDrive() {
+      let allFiles = [];
+      let nextPageToken = null;
+
+      try {
+        do {
+          let url = `https://www.googleapis.com/drive/v3/files?q='${FOLDER_ID}'+in+parents+and+mimeType+contains+'image/'&trashed=false&pageSize=100&fields=nextPageToken,files(id,name,thumbnailLink)&key=${API_KEY}`;
+          if (nextPageToken) url += `&pageToken=${nextPageToken}`;
+
+          const response = await fetch(url);
+          const data = await response.json();
+
+          if (data.error) {
+            console.error('Detail Error Google Drive API:', data.error);
+            showError(`Google API Error (${data.error.code}): ${data.error.message}`);
+            return;
+          }
+
+          if (data.files) allFiles = allFiles.concat(data.files);
+          nextPageToken = data.nextPageToken;
+        } while (nextPageToken);
+
+        if (allFiles.length === 0) {
+          showError('Folder ini kosong atau tidak berisi file gambar.');
+          return;
+        }
+
+        const step = Math.max(1, Math.floor(allFiles.length / PREFILTER_COUNT));
+        masterFiles = allFiles.map((f, idx) => ({
+          ...f,
+          is_prefilter: (idx % step === 0) && (Math.floor(idx / step) < PREFILTER_COUNT),
+          moment_group: Math.floor(idx / step) + 1
+        }));
+
+        finalizeLoad();
+      } catch (err) {
+        showError('Terjadi kesalahan koneksi jaringan ke Google Drive.');
+      }
+    }
+
+    function finalizeLoad() {
+      document.getElementById('loading').classList.add('hidden');
+      document.getElementById('countAll').innerText = masterFiles.length;
+      const prefilterTotal = masterFiles.filter(f => f.is_prefilter).length;
+      document.getElementById('countPrefilter').innerText = prefilterTotal;
+
+      applySortAndFilter();
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const tabs = {
+        prefilter: document.getElementById('tabPrefilter'),
+        all: document.getElementById('tabAll'),
+        selected: document.getElementById('tabSelected')
+      };
+
+      Object.keys(tabs).forEach(key => {
+        if (key === tab) {
+          tabs[key].className = "flex-1 md:flex-initial text-xs px-4 py-2 rounded-md font-medium transition text-white bg-zinc-800 shadow-sm whitespace-nowrap";
+        } else {
+          tabs[key].className = "flex-1 md:flex-initial text-xs px-4 py-2 rounded-md font-medium transition text-zinc-400 hover:text-white whitespace-nowrap";
+        }
+      });
+
+      applySortAndFilter();
+    }
+
+    function applySortAndFilter() {
+      let filtered = [...masterFiles];
+
+      if (activeTab === 'prefilter') {
+        filtered = filtered.filter(f => f.is_prefilter);
+      } else if (activeTab === 'selected') {
+        filtered = filtered.filter(f => selectedFiles.includes(f.name));
+      }
+
+      const sortValue = document.getElementById('sortSelect').value;
+      filtered.sort((a, b) => {
+        if (sortValue === 'moment-asc') {
+          return (a.moment_group || 0) - (b.moment_group || 0);
+        } else if (sortValue === 'name-asc') {
+          return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+        } else if (sortValue === 'name-desc') {
+          return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: 'base' });
+        } else if (sortValue === 'selected-first') {
+          const aSelected = selectedFiles.includes(a.name) ? 1 : 0;
+          const bSelected = selectedFiles.includes(b.name) ? 1 : 0;
+          return bSelected - aSelected;
+        }
+        return 0;
+      });
+
+      renderGallery(filtered);
+    }
+
+    function renderGallery(files) {
+      const grid = document.getElementById('galleryGrid');
+      const emptyState = document.getElementById('emptyState');
+      grid.innerHTML = '';
+
+      if (files.length === 0) {
+        emptyState.classList.remove('hidden');
+        return;
+      } else {
+        emptyState.classList.add('hidden');
+      }
+
+      files.forEach((file) => {
+        const thumbUrl = file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, '=s400') : '';
+        const previewUrl = file.thumbnailLink ? file.thumbnailLink.replace(/=s\d+/, '=s1600') : '';
+        const isSelected = selectedFiles.includes(file.name);
+
+        const card = document.createElement('div');
+        card.className = `group relative rounded-xl overflow-hidden bg-[#18181c] border transition-all duration-200 cursor-pointer ${
+          isSelected ? 'border-white ring-1 ring-white' : 'border-zinc-800/80 hover:border-zinc-700'
+        }`;
+        card.id = `file-${file.id}`;
+
+        card.innerHTML = `
+          <div class="aspect-[4/3] w-full overflow-hidden bg-zinc-900 relative">
+            <img src="${thumbUrl}" alt="${file.name}" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+            
+            <button onclick="openPreview(event, '${file.name}', '${file.id}', '${previewUrl}', ${file.moment_group || 0})" 
+                    class="absolute top-2.5 right-2.5 bg-black/60 hover:bg-black/90 backdrop-blur-md text-zinc-300 hover:text-white p-2 rounded-lg opacity-80 sm:opacity-0 group-hover:opacity-100 transition-all duration-200" 
+                    title="Preview Large">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
+              </svg>
+            </button>
+
+            <div class="selected-badge absolute top-2.5 left-2.5 w-5 h-5 rounded-full bg-white text-black items-center justify-center ${isSelected ? 'flex' : 'hidden'}">
+              <svg class="w-3 h-3 stroke-[3]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"></path>
+              </svg>
+            </div>
+
+            ${file.moment_group ? `
+              <span class="absolute bottom-2 left-2 bg-black/70 backdrop-blur-sm text-[10px] font-medium text-zinc-300 px-2 py-0.5 rounded">
+                Momen #${file.moment_group}
+              </span>
+            ` : ''}
+          </div>
+
+          <div class="p-2.5 bg-[#18181c] flex items-center justify-between gap-1">
+            <p class="text-[11px] font-mono text-zinc-400 truncate">${file.name}</p>
+            ${file.is_prefilter ? `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" title="Rekomendasi Prefilter"></span>` : ''}
+          </div>
+        `;
+
+        card.onclick = (e) => {
+          if (!e.target.closest('button')) {
+            toggleSelect(file.name, file.id);
+          }
+        };
+
+        grid.appendChild(card);
+      });
+    }
+
+    function openPreview(event, fileName, fileId, previewUrl, momentGroup) {
+      event.stopPropagation();
+      currentPreviewFile = { name: fileName, id: fileId };
+
+      document.getElementById('modalFileName').innerText = fileName;
+      document.getElementById('modalMomentBadge').innerText = momentGroup ? `Momen #${momentGroup}` : '';
+      document.getElementById('modalImage').src = previewUrl;
+
+      updateModalBtnUI();
+      document.getElementById('previewModal').classList.remove('hidden');
+      document.getElementById('previewModal').classList.add('flex');
+    }
+
+    function closePreview() {
+      document.getElementById('previewModal').classList.add('hidden');
+      document.getElementById('previewModal').classList.remove('flex');
+      currentPreviewFile = null;
+      document.getElementById('modalImage').src = "";
+    }
+
+    function toggleSelectFromModal() {
+      if (!currentPreviewFile) return;
+      toggleSelect(currentPreviewFile.name, currentPreviewFile.id);
+      updateModalBtnUI();
+    }
+
+    function updateModalBtnUI() {
+      if (!currentPreviewFile) return;
+
+      const btn = document.getElementById('modalSelectBtn');
+      const isSelected = selectedFiles.includes(currentPreviewFile.name);
+
+      if (isSelected) {
+        btn.className = "px-8 py-3 rounded-xl font-semibold text-xs tracking-wider transition shadow-2xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20";
+        btn.innerText = "DESELECT PHOTO";
+      } else {
+        btn.className = "px-8 py-3 rounded-xl font-semibold text-xs tracking-wider transition shadow-2xl bg-white hover:bg-zinc-200 text-black";
+        btn.innerText = "SELECT PHOTO";
+      }
+    }
+
+    function toggleSelect(fileName, fileId) {
+      const index = selectedFiles.indexOf(fileName);
+
+      if (index > -1) {
+        selectedFiles.splice(index, 1);
+      } else {
+        if (selectedFiles.length >= LIMIT) {
+          alert(`Batas maksimum pilihan Anda adalah ${LIMIT} foto!`);
+          return;
+        }
+        selectedFiles.push(fileName);
+      }
+
+      document.getElementById('counter').innerText = `${selectedFiles.length} / ${LIMIT}`;
+      document.getElementById('countSelected').innerText = selectedFiles.length;
+      applySortAndFilter();
+    }
+
+    function selectAllPrefilter() {
+      const prefiltered = masterFiles.filter(f => f.is_prefilter).slice(0, LIMIT);
+      selectedFiles = prefiltered.map(f => f.name);
+      document.getElementById('counter').innerText = `${selectedFiles.length} / ${LIMIT}`;
+      document.getElementById('countSelected').innerText = selectedFiles.length;
+      applySortAndFilter();
+    }
+
+    function copySelectedFiles() {
+      if (selectedFiles.length === 0) {
+        alert('Anda belum memilih foto apapun.');
+        return;
+      }
+
+      const formattedText = `Halo Kak, berikut daftar foto yang saya pilih (${selectedFiles.length}/${LIMIT} foto):\n\n` + 
+        selectedFiles.map((name, i) => `${i + 1}. ${name}`).join('\n');
+
+      navigator.clipboard.writeText(formattedText);
+      alert('Daftar nama foto berhasil disalin! Tinggal paste di chat WA fotografer Anda.');
+    }
+
+    function showError(msg) {
+      document.getElementById('loading').classList.add('hidden');
+      const errBox = document.getElementById('errorMsg');
+      errBox.innerText = msg;
+      errBox.classList.remove('hidden');
+    }
+
+    initGallery();
+  </script>
+</body>
+</html>
