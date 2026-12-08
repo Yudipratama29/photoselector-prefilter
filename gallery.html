@@ -76,7 +76,7 @@
         Menganalisis kemiripan foto & menyusun momen terbaik (AI Prefilter)...
       </div>
       <div class="text-zinc-500 text-xs" id="loadingSub">
-        Memaksimalkan keberagaman visual antar foto sesuai paket Anda
+        Menentukan jumlah rekomendasi terbaik secara otomatis berdasarkan variasi visual
       </div>
     </div>
     <div id="errorMsg" class="hidden text-center py-20 text-rose-400 text-sm font-medium max-w-xl mx-auto"></div>
@@ -129,18 +129,11 @@
 
   <script>
     const API_KEY = 'AIzaSyBNsrbH9bDaPe4yONjlQDveAViiB6X6iP4';
-
-    // GANTI URL INI DENGAN DIRECT URL HUGGING FACE SPACE KAMU
-    const HF_SPACE_URL = 'https://usernameanda-photoselector-ml.hf.space/api/prefilter';
-
-    // Otomatis pakai localhost jika sedang dites di laptop, atau Hugging Face jika sudah di Vercel
-    const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-    const ML_BACKEND_URL = isLocalhost ? '/api/prefilter' : HF_SPACE_URL;
+    const ML_BACKEND_URL = 'http://127.0.0.1:5000/api/prefilter';
 
     const urlParams = new URLSearchParams(window.location.search);
     const FOLDER_ID = urlParams.get('id');
     const LIMIT = parseInt(urlParams.get('limit')) || 20;
-    const PREFILTER_COUNT = parseInt(urlParams.get('prefilter')) || LIMIT;
 
     let masterFiles = [];
     let selectedFiles = [];
@@ -162,7 +155,7 @@
           body: JSON.stringify({
             folder_id: FOLDER_ID,
             api_key: API_KEY,
-            prefilter_count: PREFILTER_COUNT
+            limit: LIMIT
           })
         });
 
@@ -178,7 +171,7 @@
       } catch (mlErr) {
         console.warn('Fallback ke Google Drive API langsung:', mlErr.message);
         document.getElementById('loadingTitle').innerText = 'Memuat foto dari Google Drive...';
-        document.getElementById('loadingSub').innerText = 'Server AI Prefilter sedang standby, memuat langsung dari Drive...';
+        document.getElementById('loadingSub').innerText = 'Server AI Prefilter belum aktif, memuat langsung dari Drive...';
         await fetchPhotosDirectFromDrive();
       }
     }
@@ -210,10 +203,10 @@
           return;
         }
 
-        const step = Math.max(1, Math.floor(allFiles.length / PREFILTER_COUNT));
+        const step = Math.max(1, Math.floor(allFiles.length / LIMIT));
         masterFiles = allFiles.map((f, idx) => ({
           ...f,
-          is_prefilter: (idx % step === 0) && (Math.floor(idx / step) < PREFILTER_COUNT),
+          is_prefilter: (idx % step === 0) && (Math.floor(idx / step) < LIMIT),
           moment_group: Math.floor(idx / step) + 1
         }));
 
